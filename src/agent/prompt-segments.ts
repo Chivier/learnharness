@@ -27,12 +27,21 @@
  * their file and flips back to the source default to compare.
  */
 
+import type { Locale } from "../core/settings.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS, PROMPTS_OVERRIDE_DIR } from "../../config.ts";
 import { FRAGMENT_RE, isValidSegmentPath, type PromptAgent, type PromptSegmentInfo } from "../core/prompt-segments.ts";
 
 const PROMPTS_DIR = path.join(PATHS.root, "src", "agent", "prompts");
+
+/** The English tree owns segment identity, order and override keys. New
+ * upstream segments remain active until their translations ship. */
+export function promptSourceFile(key: string, original: string, locale: Locale): string {
+	if (locale !== "zh-CN") return original;
+	const file = path.join(PROMPTS_DIR, "zh-CN", key);
+	return fs.existsSync(file) ? file : original;
+}
 
 /** Shared fragments the PRACTICE agent composes: the VOICE, ACCURACY,
  *  and MENTAL-MODEL chunks joined the formatting guide (owner rounds 13
@@ -105,11 +114,12 @@ export function listSourceSegments(agent: PromptAgent): Array<{ path: string; sh
 export function effectivePromptSegments(
 	agent: PromptAgent,
 	switches: Record<string, boolean>,
+	locale: Locale = "en",
 ): PromptSegmentInfo[] {
 	return listSourceSegments(agent).map((segment) => {
 		let sourceText: string;
 		try {
-			sourceText = fs.readFileSync(segment.file, "utf-8");
+			sourceText = fs.readFileSync(promptSourceFile(segment.path, segment.file, locale), "utf-8");
 		} catch {
 			sourceText = ""; // source unreadable — the agent loader would crash anyway
 		}

@@ -427,5 +427,8 @@ async function productionEngineFor(record: ChatRecord): Promise<SideEngine | Res
 interface SideChatGlobal { __lhSideChatService?: SideChatService }
 export const sideChats: SideChatService = ((globalThis as typeof globalThis & SideChatGlobal).__lhSideChatService ??= createSideChatService({
 	chatStore: stores.chatStore, engineFor: productionEngineFor, cachedEngineFor: cachedNativeSideEngine, beforeAsk: awaitCompaction,
-	instructions: () => composeSideChatInstructions(effectiveSettings().agent.prompts),
+	instructions: () => {
+		const { agent, general } = effectiveSettings();
+		return composeSideChatInstructions(agent.prompts, general.locale);
+	},
 }));

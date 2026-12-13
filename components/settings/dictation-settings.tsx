@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DICTATION_ENGINES, GROQ_DICTATION_MODELS, isDictationEngineId, isGroqDictationModel, normalizeBaseUrl, type LocalSttStatus } from "@/src/core";
 import { useDictationLanguage } from "@/components/dictation-preference";
@@ -53,14 +54,15 @@ function DictationChoiceMenu({ label, selected, choices, placeholder, testid, di
 }
 
 export function DictationEngineSetting() {
+	const tr = useTranslations();
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
 	const selected = preference.selectedEngine ?? "";
-	const placeholder = preference.section === undefined ? "Loading…" : preference.selectedEngine === undefined ? "Engine not confirmed" : "Choose an engine";
+	const placeholder = preference.section === undefined ? tr("Loading…") : preference.selectedEngine === undefined ? tr("Engine not confirmed") : tr("Choose an engine");
 	const disabled = active || preference.saving || preference.section === undefined;
 	return <>
-		<SettingsRow label="Engine" dimmed={active} testid="row-dictation-engine">
-			<DictationChoiceMenu label="Dictation engine" selected={selected} choices={DICTATION_ENGINES} placeholder={placeholder}
+		<SettingsRow label={tr("Engine")} dimmed={active} testid="row-dictation-engine">
+			<DictationChoiceMenu label={tr("Dictation engine")} selected={selected} choices={DICTATION_ENGINES} placeholder={placeholder}
 				testid="dictation-engine" disabled={disabled} onPick={value => {
 					if (isDictationEngineId(value)) void preference.savePatch({ engine: value });
 				}} />
@@ -70,11 +72,12 @@ export function DictationEngineSetting() {
 }
 
 export function GroqDictationModelSetting() {
+	const tr = useTranslations();
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
-	return <SettingsRow label="Model" dimmed={active}>
-		<DictationChoiceMenu label="Groq dictation model" selected={preference.section?.groqModel ?? GROQ_DICTATION_MODELS[0]}
-			choices={GROQ_DICTATION_MODELS.map(model => ({ id: model, label: model }))} placeholder="Choose a model"
+	return <SettingsRow label={tr("Model")} dimmed={active}>
+		<DictationChoiceMenu label={tr("Groq dictation model")} selected={preference.section?.groqModel ?? GROQ_DICTATION_MODELS[0]}
+			choices={GROQ_DICTATION_MODELS.map(model => ({ id: model, label: model }))} placeholder={tr("Choose a model")}
 			testid="dictation-groq-model" disabled={active || preference.saving} onPick={value => {
 				if (isGroqDictationModel(value)) void preference.savePatch({ groqModel: value });
 			}} />
@@ -86,6 +89,7 @@ const inputClass = "min-w-0 w-48 max-w-[65%] rounded-sm border border-border bg-
 function mb(bytes: number) { return `${Math.round(bytes / 1_000_000)} MB`; }
 
 export function ParakeetDictationSettings() {
+	const tr = useTranslations();
 	const active = useDictationActive();
 	const [status, setStatus] = useState<LocalSttStatus | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -103,7 +107,7 @@ export function ParakeetDictationSettings() {
 			const gen = generation.current;
 			try {
 				const response = await fetch("/api/stt/local");
-				if (!response.ok) throw new Error("Could not check speech model");
+				if (!response.ok) throw new Error(tr("Could not check speech model"));
 				const next = await response.json() as LocalSttStatus;
 				if (!cancelled && gen === generation.current) { setStatus(next); setError(null); }
 			} catch {
@@ -120,11 +124,11 @@ export function ParakeetDictationSettings() {
 		setBusy(true); setError(null);
 		try {
 			const response = await fetch("/api/stt/local/model", { method });
-			if (!response.ok) throw new Error("Could not change speech model");
+			if (!response.ok) throw new Error(tr("Could not change speech model"));
 			const next = await response.json() as LocalSttStatus;
 			if (mounted.current && gen === generation.current) setStatus(next);
 		} catch (error) {
-			if (mounted.current) setError(error instanceof Error ? error.message : "Could not change speech model");
+			if (mounted.current) setError(error instanceof Error ? error.message : tr("Could not change speech model"));
 		} finally {
 			mutating.current = false;
 			if (mounted.current) setBusy(false);
@@ -132,14 +136,14 @@ export function ParakeetDictationSettings() {
 	}
 	const model = status?.model;
 	return <>
-		<SettingsRow label="Parakeet TDT 0.6B v3" hint={model?.state === "downloading" ? `Downloading ${mb(model.receivedBytes)} of ${mb(model.totalBytes)}…` : model?.state === "ready" ? `Ready · ${mb(model.totalBytes)}` : model ? `Download · ${mb(model.totalBytes)}` : "Checking model…"}>
+		<SettingsRow label="Parakeet TDT 0.6B v3" hint={model?.state === "downloading" ? `Downloading ${mb(model.receivedBytes)} of ${mb(model.totalBytes)}…` : model?.state === "ready" ? `Ready · ${mb(model.totalBytes)}` : model ? `Download · ${mb(model.totalBytes)}` : tr("Checking model…")}>
 			{model && <button type="button" disabled={active || busy} className={actionClass} onClick={() => void action(model.state === "missing" ? "POST" : "DELETE")}>
-				{model.state === "missing" ? "Download" : model.state === "downloading" ? "Cancel" : "Remove"}
+				{model.state === "missing" ? tr("Download") : model.state === "downloading" ? tr("Cancel") : tr("Remove")}
 			</button>}
 		</SettingsRow>
-		{model?.state === "downloading" && <progress aria-label="Speech model download" className="h-1 w-full" max={model.totalBytes} value={model.receivedBytes} />}
-		<SettingsRow label="Dictation language" hint="25 European languages"><span className="text-xs text-muted-foreground">Automatic</span></SettingsRow>
-		<p className="text-[11px] text-muted-foreground/70">Audio is processed on the machine running LearnHarness, without a cloud transcription service.</p>
+		{model?.state === "downloading" && <progress aria-label={tr("Speech model download")} className="h-1 w-full" max={model.totalBytes} value={model.receivedBytes} />}
+		<SettingsRow label={tr("Dictation language")} hint={tr("25 European languages")}><span className="text-xs text-muted-foreground">{tr("Automatic")}</span></SettingsRow>
+		<p className="text-[11px] text-muted-foreground/70">{tr("Audio is processed on the machine running LearnHarness, without a cloud transcription service.")}</p>
 		{(error || (model?.state === "missing" && model.error)) && <p role="alert" className="text-xs text-destructive">{error || (model?.state === "missing" && model.error)}</p>}
 	</>;
 }
@@ -150,6 +154,7 @@ export function CustomDictationSettings({ shown, expanded, onToggle, onFold }: {
 	onToggle: () => void;
 	onFold: () => void;
 }) {
+	const tr = useTranslations();
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
 	const interactions = useOptionalInteractionLayers();
@@ -220,7 +225,7 @@ export function CustomDictationSettings({ shown, expanded, onToggle, onFold }: {
 			const result = await response.json() as { keyPresent?: boolean; message?: string };
 			if (!response.ok || typeof result.keyPresent !== "boolean") throw new Error(result.message ?? "Could not save transcription server key");
 			setPresent(result.keyPresent); setKey("");
-		} catch (error) { setError(error instanceof Error ? error.message : "Could not save transcription server key"); }
+		} catch (error) { setError(error instanceof Error ? error.message : tr("Could not save transcription server key")); }
 		finally { keyMutating.current = false; setBusy(false); }
 	}
 	// Returning no DOM while keeping this owner mounted preserves private
@@ -229,28 +234,28 @@ export function CustomDictationSettings({ shown, expanded, onToggle, onFold }: {
 	return <div>
 		<button ref={triggerRef} type="button" data-testid="dictation-custom-editor-toggle" aria-expanded={editing} onClick={onToggle}
 			className="flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left text-xs transition-colors hover:bg-accent/50">
-			<span className="font-ui text-foreground">Transcription server</span>
+			<span className="font-ui text-foreground">{tr("Transcription server")}</span>
 			<span className="max-w-[60%] truncate font-mono text-[11px] text-muted-foreground">{savedUrl || "Not configured"}</span>
 		</button>
 		{editing && <div data-testid="dictation-custom-editor" className="flex flex-col gap-2">
-			<SettingsRow label="Base URL" hint="OpenAI-compatible API base, including /v1 if required">
-				<input ref={urlRef} type="text" className={inputClass} aria-label="Transcription server base URL" value={url} maxLength={2048} disabled={locked} onChange={e => setUrl(e.target.value)} onKeyDown={e => fieldKey(e, () => void saveEndpoint())} placeholder="http://localhost:8000/v1" />
+			<SettingsRow label={tr("Base URL")} hint={tr("OpenAI-compatible API base, including /v1 if required")}>
+				<input ref={urlRef} type="text" className={inputClass} aria-label={tr("Transcription server base URL")} value={url} maxLength={2048} disabled={locked} onChange={e => setUrl(e.target.value)} onKeyDown={e => fieldKey(e, () => void saveEndpoint())} placeholder="http://localhost:8000/v1" />
 			</SettingsRow>
-			<SettingsRow label="Model">
-				<input type="text" className={inputClass} aria-label="Transcription server model" value={model} maxLength={256} disabled={locked} onChange={e => setModel(e.target.value)} onKeyDown={e => fieldKey(e, () => void saveEndpoint())} />
+			<SettingsRow label={tr("Model")}>
+				<input type="text" className={inputClass} aria-label={tr("Transcription server model")} value={model} maxLength={256} disabled={locked} onChange={e => setModel(e.target.value)} onKeyDown={e => fieldKey(e, () => void saveEndpoint())} />
 			</SettingsRow>
-			{dirty && <div className="flex justify-end gap-2"><button type="button" className={actionClass} disabled={locked} onClick={() => void saveEndpoint()}>Save</button></div>}
+			{dirty && <div className="flex justify-end gap-2"><button type="button" className={actionClass} disabled={locked} onClick={() => void saveEndpoint()}>{tr("Save")}</button></div>}
 			{savedUrl && <>
-				<SettingsRow label="API key" hint="Optional; bound to this server">
-					<input className={inputClass} aria-label="Transcription server key" type="password" value={key} disabled={locked || dirty || present === null} onChange={e => setKey(e.target.value)} onKeyDown={e => fieldKey(e, () => void changeKey("PUT"))} placeholder={present ? "Configured" : "Not set"} autoComplete="off" />
+				<SettingsRow label={tr("API key")} hint={tr("Optional; bound to this server")}>
+					<input className={inputClass} aria-label={tr("Transcription server key")} type="password" value={key} disabled={locked || dirty || present === null} onChange={e => setKey(e.target.value)} onKeyDown={e => fieldKey(e, () => void changeKey("PUT"))} placeholder={present ? tr("Configured") : tr("Not set")} autoComplete="off" />
 				</SettingsRow>
 				<div className="flex justify-end gap-2">
-					{present && <button type="button" className={actionClass} disabled={locked || dirty} onClick={() => void changeKey("DELETE")}>Delete key</button>}
-					<button type="button" className={actionClass} disabled={!canSaveKey} onClick={() => void changeKey("PUT")}>Save key</button>
+					{present && <button type="button" className={actionClass} disabled={locked || dirty} onClick={() => void changeKey("DELETE")}>{tr("Delete key")}</button>}
+					<button type="button" className={actionClass} disabled={!canSaveKey} onClick={() => void changeKey("PUT")}>{tr("Save key")}</button>
 				</div>
 			</>}
-			<div className="flex justify-end"><button type="button" className={actionClass} disabled={locked} onClick={cancel}>Cancel</button></div>
-			<p className="text-[11px] text-muted-foreground/70">Audio is sent to this server. Localhost refers to the machine running LearnHarness.</p>
+			<div className="flex justify-end"><button type="button" className={actionClass} disabled={locked} onClick={cancel}>{tr("Cancel")}</button></div>
+			<p className="text-[11px] text-muted-foreground/70">{tr("Audio is sent to this server. Localhost refers to the machine running LearnHarness.")}</p>
 			{error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 		</div>}
 	</div>;

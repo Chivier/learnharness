@@ -500,3 +500,44 @@ describe("test isolation (the suite must never touch real user data)", () => {
 		promptOverrides.deleteOverride("system-prompt.md");
 	});
 });
+
+it("persisted language selects every source segment, the actual teacher and side questions while preserving override keys", async () => {
+	const { composeSideChatInstructions } = await import("../src/agent/side-chat.ts");
+	const { composeInstructions, createTeacherAgent } = teacherAgent;
+	const previous = readSettingsRecord()?.general ?? {};
+	const en = composeInstructions("teacher");
+	try {
+		assert.equal((await putSection("general", { locale: "invalid" })).status, 400);
+		assert.equal((await putSection("general", { locale: "zh-CN", autoUpdate: false })).status, 200);
+		const locale = readSettingsRecord()?.general?.locale;
+		assert.equal(locale, "zh-CN");
+		const view = await (await getPromptSegments()).json();
+		for (const kind of ["prober", "teacher", "practice"] as const) {
+			const sources = effectivePromptSegments(kind, {}, locale);
+			assert.deepEqual(sources.map(s => s.path), effectivePromptSegments(kind, {}).map(s => s.path));
+			for (const segment of sources) assert.match(segment.sourceText, /[\u4e00-\u9fff]/, segment.path);
+			assert.deepEqual(view[kind].map((s: { sourceText: string }) => s.sourceText), sources.map(s => s.sourceText));
+		}
+		const engine = fauxEngine();
+		const teacher = createTeacherAgent(undefined, { engine, locale, promptSwitches: {} });
+		for (const key of ["学习助手", "plan_init", "nodeId", "predict", "check", "correctAnswer", "thinkingWhileReading"]) {
+			assert.ok(teacher.state.systemPrompt.includes(key), key);
+		}
+		assert.match(composeInstructions("prober", {}, locale), /probe_done/);
+		assert.match(composeInstructions("practice", {}, locale), /problem[\s\S]+modelSolution[\s\S]+conclude/);
+		assert.match(composeSideChatInstructions({}, locale), /旁支答疑[\s\S]+<lesson>[\s\S]+OPEN/);
+		const key = "shared/10-voice.md";
+		promptOverrides.writeOverride(key, "MY VOICE");
+		try {
+			assert.match(composeInstructions("teacher", { [key]: true }, locale), /MY VOICE/);
+			assert.match(composeSideChatInstructions({ [key]: true }, locale), /MY VOICE/);
+			assert.doesNotMatch(composeInstructions("teacher", {}, locale), /MY VOICE/);
+		} finally {
+			promptOverrides.deleteOverride(key);
+		}
+		assert.equal((await putSection("general", { locale: "en" })).status, 200);
+		assert.equal(composeInstructions("teacher", {}, readSettingsRecord()?.general?.locale), en);
+	} finally {
+		await putSection("general", previous);
+	}
+});

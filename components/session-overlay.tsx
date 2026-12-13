@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -129,6 +130,7 @@ export function MermaidOverlay({
 	inverted?: boolean;
 	onClose: () => void;
 }) {
+	const tr = useTranslations();
 	// ── chart render (synchronous via pele); figure mode uses the raw svg ──
 	const rootRef = useRef<HTMLDivElement>(null);
 	const chartId = useId();
@@ -160,8 +162,8 @@ export function MermaidOverlay({
 	}, []);
 
 	const box = useMemo(() => image ? { w: image.width, h: image.height } : svg ? chartSize(svg) : { w: 0, h: 0 }, [svg, image]);
-	const mediaName = image ? "Image" : "Diagram";
-	const fitLabel = image ? "Fit image to view" : "Fit diagram to view";
+	const mediaName = image ? tr("Image") : tr("Diagram");
+	const fitLabel = image ? tr("Fit image to view") : tr("Fit diagram to view");
 	const fitZoom = useMemo(() => fitZoomFor(box, size), [box, size]);
 
 	const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
@@ -238,10 +240,10 @@ export function MermaidOverlay({
 		<InteractionLayerOwner.Provider value={layer.id}>
 		<PageSurfaceFrame ref={rootRef} data-testid="mermaid-overlay" className="p-4" zIndex={layer.zIndex}
 			role="region" aria-label={`${mediaName} focus`}
-			cornerClose={{ onClose, testId: "mermaid-overlay-close", wrap: button => <Hint label="Close" binding="escape" side="left">{button}</Hint> }}>
+			cornerClose={{ onClose, testId: "mermaid-overlay-close", wrap: button => <Hint label={tr("Close")} binding="escape" side="left">{button}</Hint> }}>
 			<div className="mb-2 flex min-h-7 items-center gap-2 pr-6">
 				<span className="text-sm font-medium">{mediaName}</span>
-				<span className="text-xs text-muted-foreground">from this lesson</span>
+				<span className="text-xs text-muted-foreground">{tr("from this lesson")}</span>
 			</div>
 			<div
 				ref={viewportRef}
@@ -301,12 +303,12 @@ export function MermaidOverlay({
 							)}
 						</div>
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
-							<span className="text-xs text-muted-foreground/60">Drag to pan · scroll to zoom</span>
+							<span className="text-xs text-muted-foreground/60">{tr("Drag to pan · scroll to zoom")}</span>
 							<div className="flex gap-1">
-								<Hint label="Zoom out" side="bottom">
+								<Hint label={tr("Zoom out")} side="bottom">
 <button
 									type="button"
-									aria-label="Zoom out"
+									aria-label={tr("Zoom out")}
 									onClick={() => stepZoom(1 / 1.25)}
 									className="pointer-events-auto flex size-7 items-center justify-center rounded-md border border-border/70 bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
 								>
@@ -323,10 +325,10 @@ export function MermaidOverlay({
 									<MaximizeIcon className="size-3.5" />
 								</button>
 </Hint>
-								<Hint label="Zoom in" side="bottom">
+								<Hint label={tr("Zoom in")} side="bottom">
 <button
 									type="button"
-									aria-label="Zoom in"
+									aria-label={tr("Zoom in")}
 									onClick={() => stepZoom(1.25)}
 									className="pointer-events-auto flex size-7 items-center justify-center rounded-md border border-border/70 bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
 								>
@@ -339,7 +341,7 @@ export function MermaidOverlay({
 				) : (
 					<div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
 						<span className="inline-block size-4 animate-spin rounded-full border border-current border-b-2" />
-						Rendering diagram…
+						{tr("Rendering diagram…")}
 					</div>
 				)}
 			</div>

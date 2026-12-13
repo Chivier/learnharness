@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
+import { LanguageProvider } from "../components/language.tsx";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type CloseOutcome, type InteractionLayersController } from "../components/interaction-layers.tsx";
 import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog.tsx";
@@ -66,7 +67,7 @@ function fixture() {
 		settingsReads: () => settingsReads,
 		outcome(next: CloseOutcome) { outcome = next; },
 		async mount() {
-			await act(async () => root!.render(<InteractionLayersProvider><SettingsDialogProvider><Harness /></SettingsDialogProvider></InteractionLayersProvider>));
+			await act(async () => root!.render(<LanguageProvider initialLocale="en"><InteractionLayersProvider><SettingsDialogProvider><Harness /></SettingsDialogProvider></InteractionLayersProvider></LanguageProvider>));
 		},
 		async open(section = "appearance", row?: string) { await act(async () => settings.open(section, row)); },
 		async child(id: string) { await act(async () => setChildren(previous => [...previous, id])); },
@@ -155,4 +156,38 @@ it("same-instance Settings retarget synchronously invalidates an older pending o
 	await f.open();
 	assert.equal(f.controller().isOpeningCurrent(intent), false);
 	assert.equal(f.settingsReads(), 1);
+});
+
+it("General changes language only on save, keeps other preferences and updates the mounted navigation", async () => {
+	const f = fixture();
+	const previous = globalThis.fetch;
+	let fail = true;
+	let general = { autoUpdate: false, locale: "en" };
+	globalThis.fetch = async (input, init) => {
+		if (String(input) === "/api/settings/general") {
+			assert.equal(init?.method, "PUT");
+			if (fail) return Response.json({ error: "offline" }, { status: 500 });
+			general = JSON.parse(String(init.body));
+		} else if (String(input) !== "/api/settings") return previous(input, init);
+		return Response.json({ settings: { version: 1, general } });
+	};
+	await f.mount();
+	await f.open("general");
+	const change = async (locale: string) => {
+		const select = byTest("settings-language");
+		Object.defineProperty(select, "value", { value: locale, configurable: true });
+		await act(async () => { select.dispatchEvent(new window.Event("change", { bubbles: true })); });
+	};
+	await change("zh-CN");
+	assert.equal(document.documentElement.lang, "en");
+	assert.ok(byTest("settings-error"));
+	fail = false;
+	await change("zh-CN");
+	assert.deepEqual(general, { autoUpdate: false, locale: "zh-CN" });
+	assert.equal(document.documentElement.lang, "zh-CN");
+	assert.equal(byTest("settings-nav-general").textContent, "通用");
+	assert.equal(byTest("settings-nav-graph").textContent, "图谱");
+	await change("en");
+	assert.equal(document.documentElement.lang, "en");
+	assert.equal(byTest("settings-nav-general").textContent, "General");
 });

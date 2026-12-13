@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import type { ChatDeleteMode, ChatListItem, FolderDeletionScope } from "@/src/core";
@@ -172,16 +173,17 @@ export function DeleteSessionBody({
 	/** The wording; the folder Delete reuses this exact surface. */
 	copy?: DeleteDialogCopy;
 }) {
+	const tr = useTranslations();
 	const frame = (
 		<div
 			role="dialog"
 			aria-modal="true"
-			aria-label={copy.label}
+			aria-label={tr(copy.label)}
 			data-testid={copy.testid}
 			onClick={(e) => e.stopPropagation()}
 			className="w-[32rem] max-w-[calc(100vw-2rem)] rounded-xl border bg-card p-5 shadow-xl"
 		>
-			<h2 className="text-sm font-semibold text-destructive">{copy.heading}</h2>
+			<h2 className="text-sm font-semibold text-destructive">{tr(copy.heading)}</h2>
 			{/* The session name below the title in JetBrains Mono (owner,
 			    2026-09-24): no code-block chrome — the font already says
 			    code. Owner, 2026-10-13 polish: normal text-sm size (was
@@ -192,7 +194,7 @@ export function DeleteSessionBody({
 					{chat.title}
 				</code>
 			</div>
-			<p className="mt-2 text-sm text-muted-foreground">{copy.body}</p>
+			<p className="mt-2 text-sm text-muted-foreground">{tr(copy.body)}</p>
 			<label
 				data-testid={TRACES_COPY.testid}
 				className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border/60 px-4 py-3"
@@ -206,8 +208,8 @@ export function DeleteSessionBody({
 					className="mt-0.5 size-4 shrink-0 accent-primary"
 				/>
 				<span className="min-w-0">
-					<span className="block text-sm text-foreground">{copy.traces.title}</span>
-					<span className="mt-1 block text-xs text-muted-foreground">{copy.traces.body}</span>
+					<span className="block text-sm text-foreground">{tr(copy.traces.title)}</span>
+					<span className="mt-1 block text-xs text-muted-foreground">{tr(copy.traces.body)}</span>
 				</span>
 			</label>
 			{failure && (
@@ -224,7 +226,7 @@ export function DeleteSessionBody({
 						disabled={busy}
 						className="ml-3 text-xs text-foreground underline-offset-2 hover:underline disabled:opacity-40"
 					>
-						Try again
+						{tr("Try again")}
 					</button>
 				</div>
 			)}
@@ -239,7 +241,7 @@ export function DeleteSessionBody({
 					disabled={busy}
 					className="rounded-sm px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 				>
-					Cancel
+					{tr("Cancel")}
 				</button>
 				<button
 					type="button"
@@ -248,7 +250,7 @@ export function DeleteSessionBody({
 					disabled={busy}
 					className="rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-40"
 				>
-					{busy ? "Deleting…" : "Delete"}
+					{busy ? tr("Deleting…") : tr("Delete")}
 				</button>
 			</div>
 		</div>

@@ -5,6 +5,7 @@ import { afterEach, test } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { KeysSection, CustomEndpointSetup } from "../components/settings/keys-section.tsx";
+import { LanguageProvider } from "../components/language.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 
 const dom = parseHTML("<html><body></body></html>");
@@ -12,14 +13,14 @@ Object.assign(globalThis, { window: dom.window, document: dom.document, Element:
 const originalFetch = globalThis.fetch;
 let root: Root | undefined;
 let host: HTMLElement | undefined;
-async function mount(setup = false) {
+async function mount(setup = false, locale: "en" | "zh-CN" = "en") {
 	globalThis.fetch = async (input, init) => {
 		assert.equal(init?.method ?? "GET", "GET", "polish interactions must not save credentials/settings");
 		if (String(input).startsWith("/api/custom-provider")) return Response.json({ baseUrl: "http://fixture.invalid/v1", authMode: "keyless", keySource: "none", keyPresent: false, keyReuseRequired: false, models: [{ id: "fixture-model" }], overrides: {}, manualModels: [] }, { headers: { etag: '"fixture"' } });
 		return Response.json({ keys: [], providers: [] });
 	};
 	host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-	await act(async () => root!.render(<InteractionLayersProvider>{setup ? <CustomEndpointSetup onSaved={() => assert.fail("unexpected save")} /> : <KeysSection />}</InteractionLayersProvider>));
+	await act(async () => root!.render(<LanguageProvider initialLocale={locale}><InteractionLayersProvider>{setup ? <CustomEndpointSetup onSaved={() => assert.fail("unexpected save")} /> : <KeysSection />}</InteractionLayersProvider></LanguageProvider>));
 	if (!setup) await click("custom-endpoint-row-btn");
 }
 function element(id: string) { const node = document.querySelector<HTMLElement>(`[data-testid="${id}"]`); assert.ok(node, id); return node; }
@@ -66,4 +67,31 @@ test("manual reasoning exposes conservative defaults and resets to the reported 
 	await change("");
 	assert.equal(document.querySelector('[data-testid="custom-pin-max-fixture-model"]'), null);
 	assert.ok((element("custom-pins-save") as HTMLButtonElement).disabled);
+});
+
+test("Chinese manual effort controls send canonical xhigh and max values in the offline PATCH", async () => {
+	await mount(false, "zh-CN");
+	const select = element("custom-pin-reasoning-fixture-model");
+	assert.match(select.textContent ?? "", /推理强度：支持/);
+	Object.defineProperty(select, "value", { value: "on", configurable: true });
+	await act(async () => select.dispatchEvent(new dom.window.Event("change", { bubbles: true })));
+	for (const level of ["xhigh", "max"]) {
+		const control = element(`custom-pin-${level}-fixture-model`) as HTMLInputElement;
+		// linkedom leaves native checkbox activation to the fixture.
+		control.checked = true;
+		await click(control.dataset.testid!);
+	}
+	const read = globalThis.fetch;
+	let payload: unknown;
+	globalThis.fetch = async (url, init) => {
+		if (init?.method !== "PATCH") return read(url, init);
+		assert.equal(String(url), "/api/custom-provider");
+		payload = JSON.parse(String(init.body));
+		return Response.json(payload);
+	};
+	assert.equal(element("custom-pins-save").textContent, "保存限制");
+	await click("custom-pins-save");
+	assert.deepEqual(payload, { overrides: {
+		"fixture-model": { reasoning: true, reasoningEfforts: ["minimal", "low", "medium", "high", "xhigh", "max"] },
+	} });
 });

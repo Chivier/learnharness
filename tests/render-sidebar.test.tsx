@@ -14,6 +14,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { LanguageProvider } from "../components/language.tsx";
 import { SessionRow, timeAgo } from "../components/sidebar.tsx";
 import type { ChatListItem } from "../src/core/index.ts";
 
@@ -176,4 +177,14 @@ describe("SessionRow practice badge (practice sessions, 2026-10-04)", () => {
 		const html = render(item({ kind: "practice", pendingProblem: true }));
 		assert.match(html, /Problem waiting ·/);
 	});
+});
+
+it("Chinese sidebar localizes state and relative time without translating user titles", () => {
+	const chat = item({ title: "Settings", pendingQuestion: true, updatedAt: new Date().toISOString() });
+	const html = renderToStaticMarkup(<LanguageProvider initialLocale="zh-CN">
+		<SessionRow chat={chat} active={false} onOpen={() => {}} />
+	</LanguageProvider>);
+	assert.match(html, />Settings</);
+	assert.match(html, /等待输入 · 刚刚/);
+	assert.equal(timeAgo("2026-01-01T02:34:00Z", new Date("2026-01-01T03:34:00Z"), "zh-CN"), "1 小时前");
 });

@@ -21,10 +21,11 @@ import { effectivePromptSegments, readSettingsRecord } from "@/src/server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-	const switches = readSettingsRecord()?.agent?.prompts ?? {};
+	const record = readSettingsRecord();
+	const switches = record?.agent?.prompts ?? {};
 	return Response.json({
-		prober: effectivePromptSegments("prober", switches),
-		teacher: effectivePromptSegments("teacher", switches),
-		practice: effectivePromptSegments("practice", switches),
+		prober: effectivePromptSegments("prober", switches, record?.general?.locale),
+		teacher: effectivePromptSegments("teacher", switches, record?.general?.locale),
+		practice: effectivePromptSegments("practice", switches, record?.general?.locale),
 	});
 }

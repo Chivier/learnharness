@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { PanelRightCloseIcon, PanelRightOpenIcon, PinOff } from "lucide-react";
 import type { PluginSurfaceTarget } from "@/src/core";
@@ -17,15 +18,17 @@ const NativePanelChrome = createContext(false);
 export const useRightPanelChrome = () => useContext(NativePanelChrome);
 
 export function RightPanelHideButton({ onHide }: { onHide(): void }) {
-	return <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label="Hide right panel" title="Hide right panel" onClick={onHide}><PanelRightCloseIcon className="size-4" aria-hidden="true" /></Button>;
+	const tr = useTranslations();
+	return <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label={tr("Hide right panel")} title={tr("Hide right panel")} onClick={onHide}><PanelRightCloseIcon className="size-4" aria-hidden="true" /></Button>;
 }
 
 /** One main-chrome reveal button, present only while entries are hidden. */
 export function RightPanelRevealButton({ target, floating = false }: { target: PluginSurfaceTarget | undefined; floating?: boolean }) {
+	const tr = useTranslations();
 	const state = findSurfaceBoundary(target)?.rightPanel;
 	const button = useRef<HTMLButtonElement>(null);
 	useLayoutEffect(() => { if (state && button.current) return state.bindRevealButton(button.current); }, [state]);
-	return <Button ref={button} type="button" size="icon" variant="ghost" aria-label="Show right panel" title="Show right panel" data-right-panel-reveal=""
+	return <Button ref={button} type="button" size="icon" variant="ghost" aria-label={tr("Show right panel")} title={tr("Show right panel")} data-right-panel-reveal=""
 		hidden className={`lh-no-drag pointer-events-auto shrink-0 transition-colors ${floating ? "relative z-30 ml-auto bg-background lh-wco-reveal" : ""}`} onClick={() => state?.show()}><PanelRightOpenIcon className="size-4" aria-hidden="true" /></Button>;
 }
 
@@ -43,6 +46,7 @@ export function RightPanelRegion({ regionRef: region, native, nativeThread, nati
 	nativeThread?: { threadId: string; segmentId: string }; nativeRestored?: boolean; nativeTarget?: PluginSurfaceTarget;
 	onNativeClose?: () => void; onNativeFloat?: () => void;
 }) {
+	const tr = useTranslations();
 	const interaction = useInteractionLayers();
 	const { requestedOpen: sidebarRequested } = useSidebar();
 	const id = useId();
@@ -142,20 +146,20 @@ export function RightPanelRegion({ regionRef: region, native, nativeThread, nati
 		{/* Keep the overlay probe in the frame rather than the hidden aside:
 		    its CSS length must remain measurable during auto-suppression. */}
 		<div ref={overlayProbe} data-right-panel-wco-probe="" aria-hidden="true" className="pointer-events-none invisible absolute top-0 left-0 h-0" style={{ width: "var(--lh-wco-right, 0px)" }} />
-		<aside ref={region} id={id} data-right-panel="" aria-label="Right panel" hidden={!open} inert={!open} aria-hidden={!open || undefined}
+		<aside ref={region} id={id} data-right-panel="" aria-label={tr("Right panel")} hidden={!open} inert={!open} aria-hidden={!open || undefined}
 		className="lh-right-panel lh-no-drag relative flex min-h-0 min-w-0 shrink-0 flex-col items-end border-l border-border bg-background"
 		style={{ "--lh-panel-width": geometry.total ? `${geometry.width}px` : "22rem", maxWidth: "100%" } as React.CSSProperties}>
 		<div data-right-panel-inner="" className="flex h-full min-h-0 shrink-0 flex-col" style={{ width: "calc(var(--lh-panel-width) - 1px)" }}>
 			{state && snapshot.entries.length > 0 && <div data-right-panel-header="" className="shrink-0"><TopBar sidebarToggle={false}>
 				<RightPanelHideButton onHide={state.hide} />
 				<RightPanelTabs state={state} entries={snapshot.entries} active={snapshot.active} />
-				{active?.id === NATIVE_SIDE_PANEL && <Button type="button" size="icon-xs" variant="ghost" className="shrink-0" data-right-panel-native-pin="" aria-label="Float side conversation" title="Unpin to float" onClick={onNativeFloat}><PinOff aria-hidden="true" /></Button>}
+				{active?.id === NATIVE_SIDE_PANEL && <Button type="button" size="icon-xs" variant="ghost" className="shrink-0" data-right-panel-native-pin="" aria-label={tr("Float side conversation")} title={tr("Unpin to float")} onClick={onNativeFloat}><PinOff aria-hidden="true" /></Button>}
 			</TopBar></div>}
 			{hasNative && <div ref={nativeRoot} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none" data-right-panel-entry=""><NativePanelChrome.Provider value>{native}</NativePanelChrome.Provider></div>}
 			<div data-right-panel-mounts="" style={{ display: "contents" }} />
 		</div>
 		{/* Last in DOM: the resize hitbox carves out even the native drag band. */}
-		<div role="separator" aria-label="Resize right panel" aria-orientation="vertical" tabIndex={0}
+		<div role="separator" aria-label={tr("Resize right panel")} aria-orientation="vertical" tabIndex={0}
 			aria-valuemin={Math.round(panelWidth(0, geometry.total, geometry.chromeMinimum))} aria-valuemax={Math.round(panelWidth(Infinity, geometry.total, geometry.chromeMinimum))} aria-valuenow={Math.round(geometry.width)}
 			className="lh-no-drag absolute inset-y-0 -left-1 z-20 w-2 touch-none cursor-col-resize hover:bg-primary/25 focus-visible:bg-primary/25 focus-visible:outline-none"
 			onPointerDown={event => {

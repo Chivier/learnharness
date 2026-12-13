@@ -136,8 +136,8 @@
 	   (Source Sans 3 by default). The loading-face variables attach in
 	   app/layout.tsx. Keep the sans alias pointed at the RUNTIME prose token,
 	   not the loading face, so font-sans also honors Appearance changes. */
-	--font-ui: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
-	--font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+	--font-ui: var(--font-jetbrains), var(--lh-cjk-sans), ui-monospace, SFMono-Regular, monospace;
+	--font-mono: var(--font-jetbrains), var(--lh-cjk-sans), ui-monospace, SFMono-Regular, monospace;
 	--font-sans: var(--font-prose);
 	/* The modular type ladder — each size carries its own line-height.
 	   Component sizes must pull from this ladder. (owner, typography
@@ -957,8 +957,8 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
    independently, whether titles use serif or the reading family. Non-inline
    utilities read these vars; Source Sans 3 remains the default/loading face. */
 @theme {
-	--font-prose: var(--font-sans3), ui-sans-serif, system-ui, sans-serif;
-	--font-title: "lh-cmu", serif;
+	--font-prose: var(--font-sans3), var(--lh-cjk-sans), ui-sans-serif, system-ui, sans-serif;
+	--font-title: "lh-cmu", "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
 }
 
 /* Card enter (owner round, 2026-10-05): the transcript cards' one-shot
@@ -1002,4 +1002,15 @@ header:has(> [data-right-panel-reveal]:not([hidden])) > [data-top-bar-flow] {
 	background-color: var(--accent);
 	outline: 1px solid var(--border);
 	border-radius: 0.25rem;
+}
+
+/* Keep the original Latin faces and use locally installed CJK glyphs. */
+:root {
+	--lh-cjk-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC";
+}
+html:lang(zh-CN) {
+	line-break: strict;
+}
+html:lang(zh-CN) :is(.tracking-wide, .tracking-wider, .tracking-widest) {
+	letter-spacing: normal;
 }

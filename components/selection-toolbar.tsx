@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PluginIcon } from "@/components/plugin-icon";
@@ -28,13 +29,15 @@ export function SelectionToolbarButtons({ buttons, onInvoke }: {
 	buttons: ReturnType<typeof resolveSelectionButtons>;
 	onInvoke: (action: SelectionAction) => void;
 }) {
+	const tr = useTranslations();
 	return <>
 		{buttons.map(({ action, disabledLabel, busy }) => {
+			const label = (text: string) => action.key.startsWith("core/") ? tr(text) : text;
 			const NativeIcon = typeof action.icon === "string" ? undefined : action.icon;
 			return <Button key={action.key} type="button" size="xs" variant="outline"
 				disabled={disabledLabel !== null || busy} aria-busy={busy || undefined}
-				aria-label={disabledLabel ?? action.ariaLabel ?? action.name}
-				title={disabledLabel ?? action.name}
+				aria-label={label(disabledLabel ?? action.ariaLabel ?? action.name)}
+				title={label(disabledLabel ?? action.name)}
 				className="min-w-0 max-w-full bg-popover shadow-md dark:bg-popover dark:hover:bg-accent"
 				// Keep the learner's selection alive through the click.
 				onPointerDown={event => event.preventDefault()}
@@ -42,7 +45,7 @@ export function SelectionToolbarButtons({ buttons, onInvoke }: {
 				{typeof action.icon === "string" && action.icon ? <span aria-hidden="true" data-slot="button-icon"
 					className="inline-flex size-3.5 shrink-0 items-center justify-center [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: action.icon }} />
 					: NativeIcon ? <NativeIcon aria-hidden="true" className="size-3.5" /> : <PluginIcon name={action.pluginIcon} className="size-3.5" />}
-				<span className="truncate">{disabledLabel ?? action.name}</span>
+				<span className="truncate">{label(disabledLabel ?? action.name)}</span>
 			</Button>;
 		})}
 	</>;
@@ -113,6 +116,7 @@ function selectionKeyOrigin(event: KeyboardEvent, viewport: HTMLElement, toolbar
 
 /** The floating toolbar over a tutor-text selection inside `viewport`. */
 export function SelectionToolbar({ viewport, pageTarget, actions }: { viewport: HTMLElement | null; pageTarget: PluginSurfaceTarget | undefined; actions: readonly SelectionAction[] }) {
+	const tr = useTranslations();
 	const controller = useOptionalInteractionLayers();
 	const [state, setState] = useState<ToolbarState | null>(null);
 	const stateRef = useRef<ToolbarState | null>(null);
@@ -215,7 +219,7 @@ export function SelectionToolbar({ viewport, pageTarget, actions }: { viewport: 
 		if (live && sameSelection(selected, live)) doc.defaultView!.getSelection()?.removeAllRanges();
 		observerRef.current?.cancel(); replaceState(null);
 	};
-	return createPortal(<div ref={toolbarRef} role="toolbar" aria-label="Selection actions" data-testid="selection-toolbar"
+	return createPortal(<div ref={toolbarRef} role="toolbar" aria-label={tr("Selection actions")} data-testid="selection-toolbar"
 		className="fixed z-50 flex max-h-[calc(100vh-1rem)] max-w-[calc(100vw-1rem)] flex-wrap gap-1 overflow-y-auto"
 		style={{ left: current.position.x, top: current.position.y }}
 		onKeyDown={event => {

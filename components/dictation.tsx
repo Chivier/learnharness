@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
@@ -132,6 +133,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	destination?: "primary" | "explicit";
 	disabled?: boolean;
 }): Dictation {
+	const tr = useTranslations();
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
 	const { confirmRecordingConfig, selectedEngine } = useDictationLanguage();
@@ -188,7 +190,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		workletRef.current?.disconnect(); workletRef.current = null;
 		let appended: unknown;
 		let deliveryFailure = appendPendingRef.current;
-		if (deliveryFailure) failure = { error: new DOMException("Dictation transcript delivery canceled", "AbortError") };
+		if (deliveryFailure) failure = { error: new DOMException(tr("Dictation transcript delivery canceled"), "AbortError") };
 		appendPendingRef.current = false;
 		if (text && !deliveryFailure) {
 			try { appended = (destinationRef.current?.append ?? appendRef.current)(text); }
@@ -200,7 +202,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 			appendFailureRef.current = deliveryFailure && failed ? failed : null;
 			if (failed) {
 				if (failed.error instanceof DictationSetupError) setSetupRow("dictation");
-				setError(failed.error instanceof Error ? failed.error.message : "Dictation failed");
+				setError(failed.error instanceof Error ? failed.error.message : tr("Dictation failed"));
 			}
 			if (recordingOwner === owner) {
 				recordingOwner = null; recordingTarget = null; setDictationActive(false);
@@ -237,7 +239,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		};
 		if (typeof worklet.port.postMessage !== "function") { finish(); return; }
 		const timer = setTimeout(() => {
-			if (gen === genRef.current) cleanup("", { error: new Error("Could not finish audio capture") });
+			if (gen === genRef.current) cleanup("", { error: new Error(tr("Could not finish audio capture")) });
 		}, 1000);
 		flushRef.current = () => { clearTimeout(timer); finish(); };
 		worklet.port.postMessage({ type: "flush" });
@@ -257,7 +259,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		try {
 			const config = await confirmRecordingConfig();
 			if (gen !== genRef.current) return;
-			if (!config) throw new DictationSetupError("Choose a dictation engine in Settings.", "dictation");
+			if (!config) throw new DictationSetupError(tr("Choose a dictation engine in Settings."), "dictation");
 			const session = await startDictationSession(config, {
 				ready: () => { if (gen === genRef.current && phaseRef.current === "connecting") setPhase("recording"); },
 				limit: () => { if (gen === genRef.current) stop(); },
@@ -298,7 +300,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 				return;
 			}
 			const message = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError")
-				? "Microphone permission denied" : error instanceof Error ? error.message : "Dictation unavailable";
+				? tr("Microphone permission denied") : error instanceof Error ? error.message : tr("Dictation unavailable");
 			cleanup("", { error: new Error(message) });
 		}
 	}, [confirmRecordingConfig, cleanup, owner, primary, setPhase, stop]);
@@ -331,6 +333,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 
 /** The meter is the only live recording feedback. */
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
+	const tr = useTranslations();
 	const { phase, error, levelRef, toggle, active, clearError, blocked, setupRow } = dictation;
 	const { open: openSettings } = useSettingsDialog();
 	const row = setupRow ?? (error === DICTATION_KEYLESS ? "dictation" : null);
@@ -353,20 +356,20 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		return () => ro.disconnect();
 	}, [active]);
 	if (!active) {
-		return <Hint label={error ?? "Dictate"} action={error ? undefined : "toggle-dictation"} side="top">
+		return <Hint label={error ?? tr("Dictate")} action={error ? undefined : "toggle-dictation"} side="top">
 			<button type="button" onClick={() => {
 				if (row) { clearError(); openSettings("keys", row); } else toggle();
-			}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : "Start dictation"} data-testid="dictation-toggle"
+			}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : tr("Start dictation")} data-testid="dictation-toggle"
 				className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground">
-				<MicIcon className="size-3.5" /><span className="max-w-full truncate">{error ?? "Dictate"}</span>
+				<MicIcon className="size-3.5" /><span className="max-w-full truncate">{error ?? tr("Dictate")}</span>
 			</button>
 		</Hint>;
 	}
 	return <div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
-		<Hint label="Stop dictation (Esc)" side="top">
-			<button type="button" onClick={toggle} disabled={phase === "stopping"} aria-label="Stop dictation" data-testid="dictation-toggle"
+		<Hint label={tr("Stop dictation (Esc)")} side="top">
+			<button type="button" onClick={toggle} disabled={phase === "stopping"} aria-label={tr("Stop dictation")} data-testid="dictation-toggle"
 				className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20">
-				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}Stop
+				{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}{tr("Stop")}
 			</button>
 		</Hint>
 		<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />

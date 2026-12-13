@@ -49,3 +49,7 @@ See [architecture](../../../docs/architecture.md#teaching-and-practice) for runt
 - Match tool names and input fields to the actual schemas in `src/agent/tools.ts` and `src/agent/tools/`. Agents share history, not identical toolsets: prober `probe`/`recall` and teacher `quiz`/`explain` deliberately differ. Do not imply a tool is available merely because another phase uses it.
 - Keep always-in-context text concise. Avoid duplicating the base, other fragments, tool schemas or runtime reference documentation.
 - Verify composition/override behavior against `tests/prompt-overrides.test.ts` and the agent-flow tests when changing loader behavior. Prompt assets must remain included in standalone packaging (`scripts/build-server.mjs`).
+
+## Simplified Chinese
+
+Settings → General → Language saves `general.locale` (`en` by default, or `zh-CN`). The next teaching, probing, practice or side-question request uses that language. The English tree defines the fragment order and stable override keys. Put Chinese source versions at the same relative paths under `zh-CN/`, including `zh-CN/system-prompt.md`. Missing translations fall back to the English file. Enabled learner overrides apply in both languages. Leave tool identifiers, schemas, enum values and the side-question handoff protocol unchanged.

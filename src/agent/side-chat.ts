@@ -34,7 +34,8 @@ import { providerEventObserver } from "./provider-events.ts";
 import { PATHS } from "../../config.ts";
 import { sideAnchorContext, sideChatLessonHandoff, sideQuestionText, type SideModelTurn } from "../core/side-chat.ts";
 import type { PiEngine } from "./models.ts";
-import { readPromptOverride } from "./prompt-segments.ts";
+import type { Locale } from "../core/settings.ts";
+import { promptSourceFile, readPromptOverride } from "./prompt-segments.ts";
 
 const PROMPTS_DIR = path.join(PATHS.root, "src", "agent", "prompts");
 const SIDE_BASE = path.join(PROMPTS_DIR, "side-chat", "00-base.md");
@@ -52,13 +53,13 @@ function readSource(file: string): string {
 
 /** The side model's system prompt, composed fresh per call (an override
  *  switched on between questions lands on the next one). */
-export function composeSideChatInstructions(switches: Record<string, boolean> = {}): string {
-	const segments = [readSource(SIDE_BASE)];
+export function composeSideChatInstructions(switches: Record<string, boolean> = {}, locale: Locale = "en"): string {
+	const segments = [readSource(promptSourceFile("side-chat/00-base.md", SIDE_BASE, locale))];
 	for (const key of SIDE_SHARED_FRAGMENTS) {
 		const override = switches[key] === true ? readPromptOverride(key) : null;
-		segments.push(override ?? readSource(path.join(PROMPTS_DIR, ...key.split("/"))));
+		segments.push(override ?? readSource(promptSourceFile(key, path.join(PROMPTS_DIR, key), locale)));
 	}
-	segments.push(readSource(SIDE_STYLE));
+	segments.push(readSource(promptSourceFile("side-chat/90-style.md", SIDE_STYLE, locale)));
 	return segments
 		.map((s) => s.trim())
 		.filter(Boolean)

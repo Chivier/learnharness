@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/components/language";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { useSessionMermaid } from "./session-overlay";
 
@@ -8,6 +9,7 @@ const previewSize = "calc(var(--lh-prose-size) * var(--lh-prose-leading) * 5)";
 
 /** Explicit native image data only. Paths are never interpreted here. */
 export function SubmittedImages({ images }: { images?: readonly Readonly<ImageContent>[] }) {
+	const tr = useTranslations();
 	const viewer = useSessionMermaid();
 	if (!images?.length) return null;
 	return <div className="w-full space-y-3" data-testid="submitted-images">
@@ -20,7 +22,7 @@ export function SubmittedImages({ images }: { images?: readonly Readonly<ImageCo
 					style={{ maxHeight: previewSize, maxWidth: `min(100%, ${previewSize})` }} />
 			);
 			return <figure key={index} className="mx-auto my-3 w-fit max-w-full">
-				{viewer?.openImage ? <button type="button" className="block max-w-full cursor-zoom-in" aria-label="Open submitted image fullscreen"
+				{viewer?.openImage ? <button type="button" className="block max-w-full cursor-zoom-in" aria-label={tr("Open submitted image fullscreen")}
 					onClick={event => {
 						const element = event.currentTarget.querySelector("img");
 						if (element?.naturalWidth && element.naturalHeight) viewer.openImage?.({ src, width: element.naturalWidth, height: element.naturalHeight });
