@@ -50,3 +50,20 @@ test("model controls use approved effort labels, right-align Save limits, and gr
 	const children = Array.from(element("custom-endpoint-editor").children); assert.ok(children.indexOf(help) > children.indexOf(element("custom-pins")));
 	assert.match(help.textContent ?? "", /do not resize backend context/); assert.match(help.textContent ?? "", /Off may not disable/);
 });
+
+test("manual reasoning exposes conservative defaults and resets to the reported state", async () => {
+	await mount();
+	const select = element("custom-pin-reasoning-fixture-model");
+	async function change(value: string) {
+		Object.defineProperty(select, "value", { value, configurable: true });
+		await act(async () => select.dispatchEvent(new dom.window.Event("change", { bubbles: true })));
+	}
+	await change("on");
+	for (const level of ["minimal", "low", "medium", "high", "xhigh", "max"]) {
+		const input = element(`custom-pin-${level}-fixture-model`) as HTMLInputElement;
+		assert.equal(input.checked, !["xhigh", "max"].includes(level));
+	}
+	await change("");
+	assert.equal(document.querySelector('[data-testid="custom-pin-max-fixture-model"]'), null);
+	assert.ok((element("custom-pins-save") as HTMLButtonElement).disabled);
+});

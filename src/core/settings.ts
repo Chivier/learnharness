@@ -242,6 +242,17 @@ export const CUSTOM_MODEL_DEFAULT_MAX_TOKENS = 4096;
 /** Custom budgets accept every positive integer, including small output caps. */
 export const CUSTOM_MODEL_PIN_FLOOR = 1;
 
+/** Only explicit effort lists may extend pi's default reasoning range.
+ * Off is local (omit reasoning_effort), never a transmitted effort. */
+export const CUSTOM_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const satisfies readonly ThinkingLevel[];
+export type CustomEffort = (typeof CUSTOM_EFFORTS)[number];
+
+export function customEfforts(raw: unknown): CustomEffort[] | undefined {
+	if (!Array.isArray(raw)) return;
+	const levels = CUSTOM_EFFORTS.filter((level) => raw.includes(level));
+	return levels.length ? levels : undefined;
+}
+
 /** One discovered custom model. `image`/`reasoning`/`context`/`maxTokens` are
  *  detected from the endpoint's /models metadata; anything it omits falls back
  *  to a default. */
@@ -252,6 +263,8 @@ export interface CustomModel {
 	/** Accepts a reasoning effort (thinking). Default false → the only
 	 *  thinking level is "off", exactly like a non-reasoning built-in. */
 	reasoning?: boolean;
+	/** Exact supported non-off reasoning_effort values, when known. */
+	reasoningEfforts?: CustomEffort[];
 	/** Context window in tokens, from the endpoint. Absent → the default. */
 	context?: number;
 	/** Max output tokens, from the endpoint. Absent → the default. */
@@ -267,6 +280,8 @@ export interface CustomModelOverride {
 	context?: number;
 	maxTokens?: number;
 	reasoning?: boolean;
+	/** Exact supported non-off reasoning_effort values, when known. */
+	reasoningEfforts?: CustomEffort[];
 }
 
 /** The single custom endpoint's stored config (delta section). */
@@ -732,6 +747,8 @@ function sanitizeCustomModelOverride(raw: unknown): CustomModelOverride | undefi
 	const maxTokens = positiveInt(rec.maxTokens);
 	if (maxTokens) out.maxTokens = Math.max(CUSTOM_MODEL_PIN_FLOOR, maxTokens);
 	if (typeof rec.reasoning === "boolean") out.reasoning = rec.reasoning;
+	const efforts = customEfforts(rec.reasoningEfforts);
+	if (efforts && out.reasoning !== false) out.reasoningEfforts = efforts;
 	return Object.keys(out).length ? out : undefined;
 }
 
@@ -775,7 +792,9 @@ function sanitizeCustomProvider(raw: Record<string, unknown>): CustomProviderSet
 			if (!id) continue;
 			const model: CustomModel = { id };
 			if (rec.image === true) model.image = true;
-			if (rec.reasoning === true) model.reasoning = true;
+			const efforts = customEfforts(rec.reasoningEfforts);
+			if (efforts && rec.reasoning !== false) model.reasoningEfforts = efforts;
+			if (rec.reasoning === true || model.reasoningEfforts) model.reasoning = true;
 			const context = positiveInt(rec.context);
 			if (context) model.context = context;
 			const maxTokens = positiveInt(rec.maxTokens);

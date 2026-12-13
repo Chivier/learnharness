@@ -14,6 +14,8 @@ import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
 import { customBindingMatches } from "../core/custom-provider-auth.ts";
 import { customAuthState, customKeyAuthorized } from "./custom-provider-auth.ts";
 import {
+	CUSTOM_EFFORTS,
+	customEfforts,
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
 	CUSTOM_MODEL_DEFAULT_MAX_TOKENS,
 	customProviderUsable,
@@ -68,17 +70,21 @@ function toPiModel(
 	overrides: Record<string, CustomModelOverride>,
 ): Model<Api> {
 	const pin = overrides[model.id];
+	const efforts = pin?.reasoningEfforts ?? model.reasoningEfforts;
+	const reasoning = pin?.reasoning ?? Boolean(model.reasoning || efforts);
 	return {
 		id: model.id,
 		name: model.id,
 		api: "openai-completions",
 		provider: CUSTOM_PROVIDER.id,
 		baseUrl,
-		// Pin wins; else detected from the endpoint's metadata (see
-		// detectReasoning). true makes pi-ai offer the standard levels and send
-		// reasoning_effort on the wire; no thinkingLevelMap → the default
-		// off/minimal/low/medium/high set.
-		reasoning: pin?.reasoning ?? Boolean(model.reasoning),
+		reasoning,
+		// A null mapping removes a level from both the catalog and pi's clamp.
+		// Legacy boolean-only records retain pi's standard off through high.
+		...(reasoning && efforts ? {
+			thinkingLevelMap: Object.fromEntries(CUSTOM_EFFORTS.map((level) =>
+				[level, efforts.includes(level) ? level : null])),
+		} : {}),
 		input: model.image ? ["text", "image"] : ["text"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 		contextWindow: pin?.context ?? model.context ?? CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
@@ -210,6 +216,21 @@ function detectReasoning(row: Record<string, unknown>): boolean {
 	);
 }
 
+/** Accept explicitly enumerated wire values, including Codex-style
+ * { effort, description } entries. Names and generic tags are insufficient. */
+function detectEfforts(row: Record<string, unknown>) {
+	for (const source of [row, row.capabilities, row.reasoning]) {
+		if (!isRecord(source)) continue;
+		for (const key of ["supported_reasoning_efforts", "reasoning_efforts", "reasoning_effort", "supported_reasoning_levels", "reasoning_levels", "reasoningEfforts", "reasoningEffort", "efforts"]) {
+			if (key === "efforts" && source !== row.reasoning) continue;
+			const value = source[key];
+			if (!Array.isArray(value)) continue;
+			const levels = customEfforts(value.map((v) => isRecord(v) ? v.effort : v));
+			if (levels) return levels;
+		}
+	}
+}
+
 /** First positive integer among `keys` on a row (endpoints name limits
  *  inconsistently). */
 function firstPositive(row: Record<string, unknown>, keys: readonly string[]): number | undefined {
@@ -243,7 +264,11 @@ function extractModels(body: unknown): CustomModel[] | null {
 		if (isRecord(row) && typeof row.id === "string" && row.id.trim()) {
 			const model: CustomModel = { id: row.id };
 			if (detectImage(row)) model.image = true;
-			if (detectReasoning(row)) model.reasoning = true;
+			if (row.reasoning !== false && row.supports_reasoning !== false) {
+				const efforts = detectEfforts(row);
+				if (efforts) model.reasoningEfforts = efforts;
+				if (efforts || detectReasoning(row)) model.reasoning = true;
+			}
 			const limit = isRecord(row.limit) ? row.limit : {};
 			const context =
 				firstPositive(row, CONTEXT_KEYS) ??

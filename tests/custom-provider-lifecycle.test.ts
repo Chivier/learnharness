@@ -127,3 +127,49 @@ test("keyless publication never reads the credential lookup", async () => {
 	try { assert.equal((await run(piEngineForSpec({ provider: "custom", id: "m" }))).stopReason, "stop"); assert.equal(credentialLookups, 0); assert.equal(requests[0]!.auth, "Bearer not-needed"); }
 	finally { installCustomProviderSource(); }
 });
+
+test("discovery and saved effort pins control catalog and actual Chat Completions JSON on every step", async () => {
+	const route = await import("../app/api/custom-provider/route.ts");
+	const url = "http://localhost/api/custom-provider";
+	const change = (method: "POST" | "PATCH", body: object) => route[method](new Request(url, {
+		method, headers: { origin: "http://localhost", "content-type": "application/json",
+			"if-match": route.GET(new Request(url)).headers.get("etag")! },
+		body: JSON.stringify(body),
+	}));
+	const transport = globalThis.fetch;
+	globalThis.fetch = async () => Response.json({ data: [
+		{ id: "m", supported_reasoning_efforts: [{ effort: "high" }, { effort: "xhigh" }, { effort: "unknown" }] },
+		{ id: "legacy", reasoning: true },
+		{ id: "max", capabilities: { reasoning_efforts: ["max", "medium", "max"] } },
+		{ id: "plain-max", tags: ["max", "xhigh"] },
+	] });
+	assert.equal((await change("POST", { baseUrl: "http://first/v1", authMode: "keyless", manualModels: "manual" })).status, 200);
+	globalThis.fetch = transport;
+	const levels = (id: string) => modelCatalog().models.find(m => m.provider === "custom" && m.id === id)!.supportedLevels;
+	assert.deepEqual(levels("m"), ["off", "high", "xhigh"]);
+	assert.deepEqual(levels("max"), ["off", "medium", "max"]);
+	assert.deepEqual(levels("plain-max"), ["off"]);
+	assert.deepEqual(levels("legacy"), ["off", "minimal", "low", "medium", "high"]);
+	const engine = (id: string) => piEngineForSpec({ provider: "custom", id, thinkingLevel: "max" });
+	const live = engine("m");
+	await run(live);
+	await run(engine("legacy"));
+	await run(engine("max"));
+	await run(engine("plain-max"));
+	const pin = (overrides: object) => change("PATCH", { overrides });
+	for (const reasoningEfforts of [[], ["max", "max"], ["off"], ["turbo"], "max"]) {
+		assert.equal((await pin({ m: { reasoningEfforts } })).status, 400);
+	}
+	const overrides = { m: { reasoningEfforts: ["high", "max"] }, manual: { reasoning: true, reasoningEfforts: ["xhigh", "max"] } };
+	assert.equal((await pin(overrides)).status, 200);
+	assert.deepEqual(readSettings()!.customProvider!.overrides, overrides);
+	assert.deepEqual(levels("manual"), ["off", "xhigh", "max"]);
+	await run(live);
+	await run(piEngineForSpec({ provider: "custom", id: "manual", thinkingLevel: "xhigh" }));
+	assert.equal((await pin({ m: { reasoning: false } })).status, 200);
+	await run(live);
+	assert.equal((await pin({})).status, 200);
+	await run(live);
+	assert.deepEqual(requests.map(r => r.body.reasoning_effort), ["xhigh", "high", "max", undefined, "max", "xhigh", undefined, "xhigh"]);
+	for (const r of requests) assert.equal(r.url, "http://first/v1/chat/completions");
+});

@@ -29,6 +29,8 @@ import {
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
 	CUSTOM_MODEL_DEFAULT_MAX_TOKENS,
 	CUSTOM_PROVIDER,
+	CUSTOM_EFFORTS,
+	type CustomEffort,
 	normalizeBaseUrl,
 	type AuthKeyStatus,
 	type AuthProviderInfo,
@@ -799,12 +801,14 @@ interface PinDraft {
 	context: string;
 	maxTokens: string;
 	reasoning: "" | "on" | "off";
+	efforts?: CustomEffort[];
 }
 
 const pinDraft = (pin: CustomModelOverride | undefined): PinDraft => ({
 	context: pin?.context === undefined ? "" : String(pin.context),
 	maxTokens: pin?.maxTokens === undefined ? "" : String(pin.maxTokens),
-	reasoning: pin?.reasoning === undefined ? "" : pin.reasoning ? "on" : "off",
+	efforts: pin?.reasoningEfforts,
+	reasoning: pin?.reasoningEfforts ? "on" : pin?.reasoning === undefined ? "" : pin.reasoning ? "on" : "off",
 });
 
 /** One draft row per discovered model, seeded from the stored pins. */
@@ -824,6 +828,7 @@ function pinsPayload(drafts: Record<string, PinDraft>): Record<string, CustomMod
 		if (d.context.trim()) pin.context = Number(d.context);
 		if (d.maxTokens.trim()) pin.maxTokens = Number(d.maxTokens);
 		if (d.reasoning !== "") pin.reasoning = d.reasoning === "on";
+		if (d.reasoning === "on" && d.efforts) pin.reasoningEfforts = d.efforts;
 		if (Object.keys(pin).length) Object.defineProperty(out, id, { value: pin, enumerable: true });
 	}
 	return out;
@@ -1047,8 +1052,10 @@ function CustomEndpointEditor({
 					<div className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
 						{models.map((m) => {
 							const d = draftOf(m);
+							const enabled = d.reasoning === "on" || (d.reasoning === "" && m.reasoning);
+							const efforts = d.efforts ?? m.reasoningEfforts ?? CUSTOM_EFFORTS.slice(0, 4);
 							return (
-								<div key={m.id} className="flex items-center gap-2" data-testid={pinTestid("custom-pin-row", m.id)}>
+								<div key={m.id} className="flex flex-wrap items-center gap-2" data-testid={pinTestid("custom-pin-row", m.id)}>
 									<span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground" title={m.id}>
 										{m.id}
 										<span className="block text-[10px] text-muted-foreground">Context: {d.context.trim() ? "user pin" : m.context ? `reported ${m.context}` : `fallback ${CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW}`} · Output: {d.maxTokens.trim() ? "user pin" : m.maxTokens ? `reported ${m.maxTokens}` : `fallback ${CUSTOM_MODEL_DEFAULT_MAX_TOKENS}`}</span>
@@ -1077,7 +1084,7 @@ function CustomEndpointEditor({
 									/>
 									<select
 										value={d.reasoning}
-										onChange={(e) => setDraft(m, { reasoning: e.target.value as PinDraft["reasoning"] })}
+										onChange={(e) => setDraft(m, { reasoning: e.target.value as PinDraft["reasoning"], efforts: undefined })}
 										aria-label={`${m.id} reasoning effort support`}
 										data-testid={pinTestid("custom-pin-reasoning", m.id)}
 										disabled={pinsBusy}
@@ -1087,6 +1094,23 @@ function CustomEndpointEditor({
 										<option value="on">Reasoning effort: Supported</option>
 										<option value="off">Reasoning effort: Not supported</option>
 									</select>
+									{enabled && (
+										<fieldset className="flex w-full flex-wrap items-center gap-2 text-[11px]" disabled={pinsBusy}>
+											<legend className="sr-only">{m.id} reasoning efforts</legend>
+											{CUSTOM_EFFORTS.map((level) => (
+												<label key={level} className="flex items-center gap-1">
+													<input type="checkbox" checked={efforts.includes(level)}
+														disabled={efforts.length === 1 && efforts.includes(level)}
+														data-testid={pinTestid(`custom-pin-${level}`, m.id)}
+														onChange={(e) => setDraft(m, {
+															reasoning: "on",
+															efforts: CUSTOM_EFFORTS.filter((v) => v === level ? e.target.checked : efforts.includes(v)),
+														})} />
+													{level}
+												</label>
+											))}
+										</fieldset>
+									)}
 								</div>
 							);
 						})}
@@ -1111,7 +1135,7 @@ function CustomEndpointEditor({
 			)}
 			<div className="flex flex-col gap-1 text-[11px] text-muted-foreground" data-testid="custom-help">
 				{!setup && models.length > 0 && <p data-testid="custom-budget-help">Budget pins do not resize backend context. Blank uses reported limits, then fallback (8192 context / 4096 output). Custom pricing is unknown.</p>}
-				<p data-testid="custom-reasoning-help">Reasoning support is a capability declaration. The effort picker’s Off may not disable a custom backend’s default thinking.</p>
+				<p data-testid="custom-reasoning-help">Select Supported to specify accepted effort levels. Use reported resets them. Reasoning support is a capability declaration. The effort picker’s Off may not disable a custom backend’s default thinking.</p>
 			</div>
 			{(error || pinsError) && <button type="button" data-testid="custom-reload" onClick={() => void onReload()} className="text-left text-xs underline">Reload configuration</button>}
 			{error && (
