@@ -160,6 +160,7 @@ let subscriptions = null;
 let subscriptionChild = null;
 // Per-launch request capability, never OAuth tokens and never renderer state.
 let desktopAPISecret = null;
+let bridgeLifetime = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
 
@@ -252,6 +253,8 @@ function startServer(port) {
 		child.stdout.on("data", fwd);
 		child.stderr.on("data", fwd);
 		child.on("exit", (code, signal) => {
+			bridgeLifetime?.abort();
+			bridgeLifetime = null;
 			log(`server exited (code=${code} signal=${signal})`);
 			serverProcess = null;
 			chatgptChild?.dispose();
@@ -283,6 +286,8 @@ function waitUntilUp(url, tries = 150) {
 }
 
 function killServer() {
+	bridgeLifetime?.abort();
+	bridgeLifetime = null;
 	chatgpt?.close();
 	subscriptions?.close();
 	if (!serverProcess) return;
@@ -751,6 +756,16 @@ async function main() {
 		await startServer(new URL(url).port);
 		await waitUntilUp(url);
 		log(`server up: ${url}`);
+		if (process.platform === "darwin" && selfMaintained && serverProcess?.connected) {
+			bridgeLifetime = new AbortController();
+			const { startLocalBridge } = require("./local-bridge.cjs");
+			void startLocalBridge({
+				appData: app.getPath("appData"),
+				port: Number(new URL(url).port),
+				secret: desktopAPISecret,
+				signal: bridgeLifetime.signal,
+			}).catch(() => log("Local bridge unavailable"));
+		}
 	} else {
 		log(`dev mode: ${devUrl} — waiting for server`);
 		const { waitForDevServer } = require("./dev-server-readiness.cjs");
