@@ -9,7 +9,7 @@ import { backgroundCaptureDir, backgroundCaptureStream, createBackgroundCapture 
 import { piModels, piEngineForSpec } from "../src/agent/models.ts";
 import { chatGPTAbortController, chatGPTModels, refreshChatGPTModels } from "../src/agent/chatgpt-bridge.ts";
 import { CHATGPT_IMAGE_BYTE_BUDGET, chatGPTHistory, chatGPTPayload, chatGPTStreamError, trimChatGPTImagesToBudget } from "../src/agent/chatgpt-stream.ts";
-import { refreshConnectionCatalog } from "../src/server/model-catalog.ts";
+import { clampModelsLevels, modelCatalog, refreshConnectionCatalog, validateModelsSettings } from "../src/server/model-catalog.ts";
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
 const originalConnected = Object.getOwnPropertyDescriptor(process, "connected");
@@ -229,6 +229,42 @@ test("account-offered GPT-6.2 models use the ChatGPT lease, not the configured A
 			assert.ok(body.input.find((item: any) => item.role === "user")?.content.some((part: any) => part.type === "input_image"));
 			assert.ok(body.input.find((item: any) => item.type === "additional_tools")?.tools.some((tool: any) => tool.name === "scratch_tool"));
 		}
+	} finally {
+		offers = originalOffers;
+		await refreshChatGPTModels([model]);
+	}
+});
+
+test("GPT-6.3 Astra High survives OAuth picker, slot write and Responses serialization alongside 6.2", async () => {
+	const provider = "chatgpt";
+	const id = "gpt-6.3-astra";
+	const previous = { id: "gpt-6.2-astra", name: "Astra 6.2" };
+	offers = [previous, { id, name: "Astra 6.3" }];
+	try {
+		await refreshConnectionCatalog(provider);
+		const picker = () => modelCatalog().models.filter(m => m.provider === provider);
+		assert.deepEqual(picker().map(m => m.id).sort(), [previous.id, id]);
+		assert.ok(picker().find(m => m.id === id)?.supportedLevels.includes("high"));
+		const strong = { model: { provider, id }, thinkingLevel: "high" as const };
+		assert.deepEqual(validateModelsSettings({ strong }), { ok: true });
+		const saved = clampModelsLevels({ strong }).strong!;
+		assert.deepEqual(saved, strong);
+		const engine = piEngineForSpec({ ...saved.model, thinkingLevel: saved.thinkingLevel });
+		requests = [];
+		responseEvents = [complete()];
+		const result = await engine.streamFn(engine.model, context()).result();
+		assert.equal(result.stopReason, "stop");
+		assert.equal(requests.length, 1);
+		const request = requests[0]!;
+		assert.equal(request.authorization, "Bearer scratch-oauth-only");
+		assert.equal(request.body.model, id);
+		assert.equal(request.body.reasoning.effort, "high");
+		assert.equal(request.body.store, false);
+		offers = [previous];
+		await refreshConnectionCatalog(provider);
+		assert.deepEqual(picker().map(m => m.id), [previous.id]);
+		assert.throws(() => piEngineForSpec({ provider, id }), /catalog has no model/);
+		assert.equal(requests.length, 1);
 	} finally {
 		offers = originalOffers;
 		await refreshChatGPTModels([model]);
