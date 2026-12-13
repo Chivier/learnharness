@@ -48,6 +48,8 @@ const path = require("node:path");
 const SIDEBAR_AUTOCLOSE = 928;
 
 const PRODUCT_NAME = "LearnHarness";
+// Fork builds receive updates through reviewed source merges and new installers.
+const selfMaintained = app.isPackaged && require("../package.json").selfMaintained === true;
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly "LearnHarness" in dev AND packaged. Packaged Electron would
@@ -542,6 +544,11 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
+	if (selfMaintained) {
+		log("auto-update: disabled for self-maintained build");
+		reportUpdateStatus("disabled");
+		return;
+	}
 	if (!app.isPackaged) {
 		log("auto-update: dev build — updater disabled");
 		reportUpdateStatus("disabled");
@@ -642,7 +649,7 @@ function installMenu() {
 			submenu: [
 				{ role: "about" },
 				// Manual checks report their result in Settings → General.
-				{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() },
+				{ label: "Check for Updates…", enabled: !selfMaintained, click: () => checkForUpdatesFromMenu() },
 				{ type: "separator" },
 				{ role: "hide" },
 				{ role: "hideOthers" },
