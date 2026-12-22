@@ -38,7 +38,7 @@ import {
 	type CustomModel,
 	type CustomModelOverride,
 } from "@/src/core";
-import { SettingsGroup } from "./controls.tsx";
+import { SettingsGroup, ThinSelect } from "./controls.tsx";
 import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
 import { AntigravityInstallationStatus } from "./antigravity-status.tsx";
@@ -172,6 +172,7 @@ export function keyStatusLine(status: AuthKeyStatus): string {
 function KeyTableRow({
 	label,
 	docsUrl,
+	hint,
 	status,
 	visible = true,
 	expanded,
@@ -184,6 +185,7 @@ function KeyTableRow({
 	label: string;
 	/** The "Get a key ↗" target — curated keys carry one. */
 	docsUrl?: string;
+	hint?: string;
 	status: AuthKeyStatus;
 	/** Keep the owner mounted while its dictation engine is not selected. */
 	visible?: boolean;
@@ -277,6 +279,7 @@ function KeyTableRow({
 						</button>
 					)}
 				</div>
+				{hint && <p className="px-1 text-xs text-muted-foreground">{hint}</p>}
 				{error && (
 					<p role="alert" data-testid={`${testid}-error`} className="px-1 text-xs text-error">
 						{error}
@@ -671,6 +674,7 @@ export function KeysSection({
 				{toolRows.filter(status => status.id !== "DEEPGRAM_API_KEY").map((status) => (
 					<KeyTableRow
 						key={status.id}
+						hint={status.id === "DEEPSEEK_SEARCH_API_KEY" ? status.info?.description : undefined}
 						label={status.info?.label ?? status.id}
 						docsUrl={status.info?.docsUrl}
 						status={status}
@@ -1001,11 +1005,11 @@ function CustomEndpointEditor({
 				disabled={busy}
 				className="h-7 min-w-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 			/>
-			<label className="flex items-center gap-2 text-xs">{tr("Authentication")}
-				<select aria-label={tr("Custom endpoint authentication")} data-testid="custom-auth-mode" value={authMode} disabled={busy || pinsBusy} onChange={(e) => { setAuthMode(e.target.value as "keyless" | "apiKey"); setReuseKey(false); }}>
-					<option value="keyless">{tr("Keyless")}</option><option value="apiKey">{tr("API key")}</option>
-				</select>
-			</label>
+			<div className="flex items-center gap-2 text-xs">{tr("Authentication")}
+				<ThinSelect ariaLabel={tr("Custom endpoint authentication")} testid="custom-auth-mode" value={authMode} disabled={busy || pinsBusy}
+					options={[{ value: "keyless", label: tr("Keyless") }, { value: "apiKey", label: tr("API key") }]}
+					onChange={value => { setAuthMode(value); setReuseKey(false); }} />
+			</div>
 			{authMode === "apiKey" && keySource === "env" && <p className="text-[11px] text-muted-foreground" data-testid="custom-env-owned">{tr("Environment supplies the effective key. Change the environment to replace it.")}</p>}
 			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-[11px]"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> {tr("Allow reuse of the effective existing key for this URL")}</label>}
 			<div className="flex items-center gap-2">
@@ -1090,18 +1094,9 @@ function CustomEndpointEditor({
 										disabled={pinsBusy}
 										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 									/>
-									<select
-										value={d.reasoning}
-										onChange={(e) => setDraft(m, { reasoning: e.target.value as PinDraft["reasoning"], efforts: undefined })}
-										aria-label={`${m.id} reasoning effort support`}
-										data-testid={pinTestid("custom-pin-reasoning", m.id)}
-										disabled={pinsBusy}
-										className="h-7 shrink-0 rounded-sm border border-border bg-background px-1 font-ui text-[11px] text-foreground outline-none focus:border-muted-foreground/50"
-									>
-										<option value="">{tr("Reasoning effort: Use reported")}</option>
-										<option value="on">{tr("Reasoning effort: Supported")}</option>
-										<option value="off">{tr("Reasoning effort: Not supported")}</option>
-									</select>
+									<ThinSelect value={d.reasoning} onChange={reasoning => setDraft(m, { reasoning, efforts: undefined })}
+										ariaLabel={`${m.id} reasoning effort support`} testid={pinTestid("custom-pin-reasoning", m.id)} disabled={pinsBusy}
+										options={[{ value: "", label: tr("Reasoning effort: Use reported") }, { value: "on", label: tr("Reasoning effort: Supported") }, { value: "off", label: tr("Reasoning effort: Not supported") }]} />
 									{enabled && (
 										<fieldset className="flex w-full flex-wrap items-center gap-2 text-[11px]" disabled={pinsBusy}>
 											<legend className="sr-only">{m.id} {tr("reasoning efforts")}</legend>

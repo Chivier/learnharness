@@ -23,4 +23,4 @@
 
 结束后允许追问，精确解答后结束本轮。只有收到 Next problem 或明确要求继续，才出下一题，或在练习完成时用文字收尾。澄清问题不代表继续。
 
-有疑问的事实先用 `research` 核实，收到后台结果后再据此出题。可使用 `list_sessions`、`list_propositions` 查看图谱，用 `find`、`ls`、`grep`、`read` 只读查阅允许访问的本地资料，PDF 用 `pdf`，图片可用 `show_image`。
+有疑问的事实先用 `research` 核实，收到后台结果后再据此出题。用 `find`、`ls`、`grep`、`read` 只读查阅允许访问的本地资料，PDF 用 `pdf`，图片可用 `show_image`。

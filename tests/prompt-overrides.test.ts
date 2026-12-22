@@ -182,6 +182,8 @@ describe("the source-derived segment list", () => {
 				"shared/10-voice.md",
 				"shared/15-accuracy.md",
 				"shared/16-mental-model.md",
+				"shared/17-learning-evidence.md",
+				"shared/18-saved-session-evidence.md",
 				"shared/20-question-tools.md",
 				"shared/25-confidence.md",
 				"shared/30-learner-files.md",
@@ -250,7 +252,7 @@ describe("the source-derived segment list", () => {
 describe("composeInstructions: override honoring + the byte-identical source path", () => {
 	const { composeInstructions, createTeacherAgent } = teacherAgent;
 
-	it("switches-less composition is byte-identical to the pre-refactor loader", () => {
+	it("source composition with session memory matches the plain loader's order", () => {
 		// The plain loader, rebuilt inline: base + the agent's own
 		// fragments + the shared/ appendix (the 2026-09-27 reorder),
 		// trimmed, empties dropped, joined with the separator.
@@ -269,8 +271,8 @@ describe("composeInstructions: override honoring + the byte-identical source pat
 				...fragmentsOf("src/agent/prompts/shared"),
 			].join("\n\n---\n\n");
 		};
-		assert.equal(composeInstructions("teacher"), oldLoader("teacher"));
-		assert.equal(composeInstructions("prober"), oldLoader("prober"));
+		assert.equal(composeInstructions("teacher", undefined, "en", true), oldLoader("teacher"));
+		assert.equal(composeInstructions("prober", undefined, "en", true), oldLoader("prober"));
 	});
 
 	it("an enabled override swaps in; switch off or file absent composes source", () => {
@@ -304,6 +306,20 @@ describe("composeInstructions: override honoring + the byte-identical source pat
 		} finally {
 			promptOverrides.deleteOverride("shared/30-learner-files.md");
 		}
+	});
+
+	it("a saved-session doctrine override is only composed with the memory tools", () => {
+		const segment = "shared/18-saved-session-evidence.md";
+		const text = "SYNTHETIC SAVED-SESSION DOCTRINE";
+		promptOverrides.writeOverride(segment, text);
+		try {
+			for (const kind of ["teacher", "prober", "practice"] as const) {
+				const active = composeInstructions(kind, { [segment]: true }, "en", true);
+				assert.ok(active.includes(text));
+				assert.doesNotMatch(active, /## Evidence from saved sessions/);
+				assert.equal(composeInstructions(kind, { [segment]: true }), composeInstructions(kind));
+			}
+		} finally { promptOverrides.deleteOverride(segment); }
 	});
 
 	it("promptSwitches threads through agent construction into the system prompt", () => {
@@ -421,7 +437,8 @@ describe("Practice settings API and effective prompt loading", () => {
 		}
 		assert.deepEqual(view.practice.map((s: { path: string }) => s.path), [
 			"practice/00-base.md", "practice/10-doctrine.md",
-			"shared/10-voice.md", "shared/15-accuracy.md", "shared/16-mental-model.md", "shared/35-side-conversations.md", "shared/40-formatting.md",
+			"shared/10-voice.md", "shared/15-accuracy.md", "shared/16-mental-model.md", "shared/17-learning-evidence.md",
+			"shared/18-saved-session-evidence.md", "shared/35-side-conversations.md", "shared/40-formatting.md",
 		]);
 		assert.ok(!view.practice.some((s: { path: string }) => s.path === "system-prompt.md"));
 	});
@@ -444,7 +461,8 @@ describe("Practice settings API and effective prompt loading", () => {
 				const row = view.practice.find((s: { path: string }) => s.path === segment);
 				assert.equal(row.enabled, on);
 				assert.equal(row.overrideText, text);
-				const expected = effectivePromptSegments("practice", {}).map((s) => (on && s.path === segment ? text : s.sourceText).trim()).filter(Boolean).join("\n\n---\n\n");
+				const expected = effectivePromptSegments("practice", {}).filter(s => s.path !== "shared/18-saved-session-evidence.md")
+					.map((s) => (on && s.path === segment ? text : s.sourceText).trim()).filter(Boolean).join("\n\n---\n\n");
 				assert.equal(loaded(), expected, "actual composed instructions replace exactly one source fragment");
 				for (const kind of ["teacher", "prober"] as const) {
 					assert.equal(teacherAgent.composeInstructions(kind, readSettingsRecord()?.agent?.prompts ?? {}), defaults[kind]);
@@ -513,6 +531,8 @@ it("persisted language selects every source segment, the actual teacher and side
 		assert.equal(locale, "zh-CN");
 		const view = await (await getPromptSegments()).json();
 		for (const kind of ["prober", "teacher", "practice"] as const) {
+			assert.doesNotMatch(composeInstructions(kind, {}, locale), /grep_sessions|query_sessions/);
+			assert.match(composeInstructions(kind, {}, locale, true), /已保存会话中的学习证据[\s\S]+grep_sessions[\s\S]+query_sessions/);
 			const sources = effectivePromptSegments(kind, {}, locale);
 			assert.deepEqual(sources.map(s => s.path), effectivePromptSegments(kind, {}).map(s => s.path));
 			for (const segment of sources) assert.match(segment.sourceText, /[\u4e00-\u9fff]/, segment.path);
