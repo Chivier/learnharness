@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LanguageProvider } from "../components/language.tsx";
 import { SessionRow, timeAgo } from "../components/sidebar.tsx";
 import type { ChatListItem } from "../src/core/index.ts";
+import type { CatalogSessionKind } from "../components/session-kind-catalog.ts";
 
 function item(overrides: Partial<ChatListItem>): ChatListItem {
 	return {
@@ -187,4 +188,13 @@ it("Chinese sidebar localizes state and relative time without translating user t
 	assert.match(html, />Settings</);
 	assert.match(html, /等待输入 · 刚刚/);
 	assert.equal(timeAgo("2026-01-01T02:34:00Z", new Date("2026-01-01T03:34:00Z"), "zh-CN"), "1 小时前");
+});
+
+it("a plugin practice session still shows its kind icon and practice status", () => {
+	const kind: CatalogSessionKind = { id: "lh:drill", label: "Drill", record: "graph", shape: "practice", icon: "<svg data-kind-icon/>", pluginId: "lh", pluginName: "LH" };
+	const html = renderToStaticMarkup(<SessionRow chat={item({ kind: "lh:drill", pendingProblem: true })} kind={kind} active={false} onOpen={() => {}} />);
+	assert.match(html, /Drill session/);
+	assert.match(html, /data-kind-icon/);
+	assert.match(html, /Problem waiting/);
+	assert.doesNotMatch(html, /session-kind-badge|lucide-dumbbell/);
 });

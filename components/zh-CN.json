@@ -1,4 +1,13 @@
 {
+	"Ask anything…": "随便问点什么…",
+	"This session is read-only.": "此会话为只读。",
+	"Shown record": "显示的记录",
+	"Describe what you want to practice, or bring your own problem.": "描述想练习的内容，或提供自己的题目。",
+	"Plugin session (plugin unavailable)": "插件会话（插件不可用）",
+	"This permanently removes the session — its messages and background jobs. This cannot be undone.": "将永久删除此会话的消息和后台任务。此操作无法撤销。",
+	"This permanently removes the session — its messages, background jobs, and extraction records. Its record stays as it is. This cannot be undone.": "将永久删除此会话的消息、后台任务和提取记录。关联记录保持不变。此操作无法撤销。",
+	"Also remove its traces": "同时移除此会话的痕迹",
+	"Unavailable while the plugin that owns this session's record is disabled or not installed.": "管理此会话记录的插件已禁用或未安装，暂时无法使用此选项。",
 	"Open session structure": "打开会话结构",
 	"Open Session Structure": "打开会话结构",
 	"Session structure": "会话结构",
